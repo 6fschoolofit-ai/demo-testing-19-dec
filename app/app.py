@@ -1,6 +1,6 @@
 # Edit these values first. Use Dev or Prod and a version like v2.0.
 ENVIRONMENT = "Dev"
-VERSION = "v4.0"
+VERSION = "v5.0"
 
 # Change only the next print line for the syntax exercise.
 print("Welcome To 6F Webinar Demo")
