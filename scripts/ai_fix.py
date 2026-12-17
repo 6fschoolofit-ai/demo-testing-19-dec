@@ -173,7 +173,13 @@ def main():
     try:
         gh('git/refs',{'ref':'refs/heads/'+ref,'sha':commit['sha']})
     except urllib.error.HTTPError as err:
-        if err.code!=422 or gh('git/ref/heads/'+ref)['object']['sha']!=commit['sha']: raise
+        if err.code!=422: raise
+        print('GitHub branch creation:', json.loads(err.read()).get('message','Validation failed'))
+        # Reuse only a previous identical repair with the same source commit.
+        previous=gh('git/commits/'+gh('git/ref/heads/'+ref)['object']['sha'])
+        if previous['tree']['sha']!=tree['sha'] or [x['sha'] for x in previous['parents']]!=[sha]:
+            sys.exit('Existing repair differs. Review the branch before retrying.')
+        if gh('pulls?'+query): return
     # Request human review. No automatic approval, merge or deployment.
     patch=gh('pulls',{'head':ref,'base':branch,'title':f'6F repair for #{n} · '+issues,
         'body':(f'Closes #{n}. Review before merging into main. Deployment stays manual. Environment choice: ' if deployment else f'Review the diff and merge into the feature branch first. Then recheck #{n}. Environment choice: ')+str(choice or 'unchanged')})

@@ -45,10 +45,14 @@ elif stage == 'package':
     data = settings()
     if not re.fullmatch(r'v\d+\.\d+(?:\.\d+)?',data['VERSION']):
         sys.exit('Use a version such as v1.0')
+    # Include the workflow image in the release checksum.
+    image = Path('app/6F-Architecture.png').read_bytes()
+    data['diagram_sha256'] = hashlib.sha256(image).hexdigest()
     raw = json.dumps(data,sort_keys=True).encode()
     checksum = hashlib.sha256(raw).hexdigest()
     Path('digest').write_text(checksum)
     if target == 'Dev':
+        s3.put_object(Bucket=bucket,Key=prefix+'workflow.png',Body=image)
         s3.put_object(Bucket=bucket,Key=prefix+'release.json',Body=raw)
     else:
         def get(key):
@@ -71,13 +75,23 @@ elif stage == 'package':
 elif stage == 'deploy':
     # Replace the page atomically. SSM receives HTML, never executable app code.
     encoded = base64.b64encode(page.read_bytes()).decode()
+    # Temporary read access to this PNG only. Keep the bucket private.
+    import shlex
+    link = s3.generate_presigned_url('get_object', Params={'Bucket':bucket,'Key':prefix+'workflow.png'},ExpiresIn=300)
+    digest = hashlib.sha256(Path('app/6F-Architecture.png').read_bytes()).hexdigest()
     command = f"""set -eu
 cd /usr/share/nginx/html
+pic=$(mktemp .diagram.XXXXXX)
 file=$(mktemp .page.XXXXXX)
+trap 'rm -f "$pic" "$file"' EXIT
+curl -fsS --max-time 45 {shlex.quote(link)} -o "$pic"
+echo "{digest}  $pic" | sha256sum -c -
+chmod 644 "$pic"
+mv -f "$pic" 6F-Architecture.png
 echo '{encoded}' | base64 -d > "$file"
 chmod 644 "$file"
 mv -f "$file" index.html
-if command -v restorecon >/dev/null; then restorecon index.html; fi
+if command -v restorecon >/dev/null; then restorecon index.html 6F-Architecture.png; fi
 systemctl is-active nginx"""
     result = ssm.send_command(InstanceIds=[instance],DocumentName='AWS-RunShellScript',Parameters={'commands':[command]})
     cid = result['Command']['CommandId']
@@ -85,6 +99,11 @@ systemctl is-active nginx"""
     ssm.get_waiter('command_executed').wait(CommandId=cid,InstanceId=instance)
 
 elif stage == 'verify':
+    # Verify the image before recording a successful deployment.
+    url = Path('url').read_text().strip().rstrip('/') + '/6F-Architecture.png'
+    with urllib.request.urlopen(url,timeout=20) as response:
+        if response.read()!=Path('app/6F-Architecture.png').read_bytes():
+            sys.exit('Workflow diagram did not match')
     # Compare the whole page, including the unique run marker.
     with urllib.request.urlopen(Path('url').read_text(),timeout=20) as response:
         if response.read()!=page.read_bytes():
