@@ -5,7 +5,7 @@ VERSION = "v5.0"
 # Change only the next print line for the syntax exercise.
 print("Welcome To 6F Webinar Demo")
 
-APP_TITLE = "Welcome To 6F Webinar Demo"
+APP_TITLE = "Welcome To 6F Webinar Demo
 PRESENTER = "Mr. Pavan"
 ORGANIZATION = "6F SCHOOL OF IT"
 
