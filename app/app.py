@@ -3,9 +3,9 @@ ENVIRONMENT = "Dev"
 VERSION = "v5.0"
 
 # Change only the next print line for the syntax exercise.
-print("Welcome To 6F Webinar Demo")
+print("Welcome To 6F Webinar")
 
-APP_TITLE = "Welcome To 6F Webinar Demo
+APP_TITLE = "Welcome To 6F Webinar
 PRESENTER = "Mr. Pavan"
 ORGANIZATION = "6F SCHOOL OF IT"
 
